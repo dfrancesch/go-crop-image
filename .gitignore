@@ -1,0 +1,12 @@
+*.exe
+*.test
+/bin/
+/dist/
+.env
+deploy/config.env
+*.json
+!go.mod
+!go.sum
+/docs/
+.cursor/
+.vscode/

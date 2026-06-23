@@ -1,0 +1,154 @@
+openapi: 3.0.3
+info:
+  title: Image Crop API
+  version: 1.0.0
+  description: |
+    HTTP API that downloads a public image, crops it using the requested
+    coordinates, stores the result in Google Cloud Storage, and returns the
+    public URL of the cropped image.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://{service-url}
+    description: Cloud Run deployment
+    variables:
+      service-url:
+        default: your-service-url.run.app
+paths:
+  /crop:
+    post:
+      tags:
+        - Crop
+      summary: Crop a remote image
+      description: |
+        Downloads an image from a public URL, crops the requested region,
+        uploads the result to GCS, and returns the public URL of the new image.
+      operationId: cropImage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CropRequest"
+            examples:
+              basic:
+                summary: Basic crop request
+                value:
+                  imageUrl: https://domain.com/image.jpg
+                  x: 100
+                  y: 50
+                  width: 200
+                  height: 200
+      responses:
+        "200":
+          description: Cropped image created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CropResponse"
+              examples:
+                success:
+                  value:
+                    croppedImageUrl: https://storage.googleapis.com/your-bucket/crop-abc123.jpg
+        "400":
+          description: Invalid request body or crop operation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidJson:
+                  value:
+                    error: invalid JSON body
+                invalidCrop:
+                  value:
+                    error: crop image: crop region exceeds image bounds
+                missingUrl:
+                  value:
+                    error: imageUrl is required
+        "405":
+          description: Method not allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: method not allowed
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Returns the service health status for infrastructure checks.
+      operationId: healthCheck
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+components:
+  schemas:
+    CropRequest:
+      type: object
+      required:
+        - imageUrl
+        - x
+        - y
+        - width
+        - height
+      properties:
+        imageUrl:
+          type: string
+          format: uri
+          description: Publicly accessible source image URL.
+          example: https://domain.com/image.jpg
+        x:
+          type: integer
+          minimum: 0
+          description: Horizontal crop origin.
+          example: 100
+        y:
+          type: integer
+          minimum: 0
+          description: Vertical crop origin.
+          example: 50
+        width:
+          type: integer
+          minimum: 1
+          description: Crop width in pixels.
+          example: 200
+        height:
+          type: integer
+          minimum: 1
+          description: Crop height in pixels.
+          example: 200
+    CropResponse:
+      type: object
+      required:
+        - croppedImageUrl
+      properties:
+        croppedImageUrl:
+          type: string
+          format: uri
+          description: Public URL of the cropped image stored in GCS.
+          example: https://storage.googleapis.com/your-bucket/crop-abc123.jpg
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message.
